@@ -103,12 +103,18 @@ celerybeat.pid
 
 # Environments
 .env
-.venv
+.venv/
 env/
 venv/
 ENV/
 env.bak/
 venv.bak/
+
+# Virtual environment files (Windows)
+.venv/Lib/
+.venv/Scripts/
+.venv/pyvenv.cfg
+.venv/pyvenv.cfg
 
 # Spyder project settings
 .spyderproject
