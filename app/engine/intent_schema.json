@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "time": {
+      "type": "object",
+      "properties": {
+        "start": {"type": "string"},
+        "end": {"type": "string"},
+        "grain": {"enum": ["year", "month"]}
+      },
+      "required": ["grain"],
+      "additionalProperties": false
+    },
+    "location": {
+      "type": "object",
+      "properties": {
+        "level": {"enum": ["national", "state", "district", "subdivision"]},
+        "names": {"type": "array", "items": {"type": "string"}}
+      },
+      "required": ["level"],
+      "additionalProperties": false
+    },
+    "metrics": {"type": "array", "items": {"enum": ["production", "yield", "rainfall", "anomaly"]}},
+    "crops": {"type": "array", "items": {"type": "string"}},
+    "ops": {"type": "array", "items": {"enum": ["compare", "trend", "topk", "correlate"]}},
+    "confidence": {"type": "number"}
+  },
+  "required": ["time", "location", "metrics", "ops"],
+  "additionalProperties": false
+}

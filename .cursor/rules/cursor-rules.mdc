@@ -1,0 +1,96 @@
+{
+  "version": "1.0",
+  "rules": [
+    {
+      "id": "SAMARTH-001",
+      "severity": "error",
+      "description": "All data fetching must use data.gov.in CKAN API or direct CSV/JSON endpoints. No hardcoded file paths without fallback to live fetch.",
+      "pattern": "fetch_.*\\.(csv|json)",
+      "files": ["data_loader.py"],
+      "enforce": "must_use_requests_or_api"
+    },
+    {
+      "id": "SAMARTH-002",
+      "severity": "error",
+      "description": "GEMINI_API_KEY must be loaded via python-dotenv. No hardcoded keys.",
+      "pattern": "GEMINI_API_KEY|genai\\.configure",
+      "files": ["qa_engine.py", "app.py"],
+      "enforce": "os\\.getenv\\('GEMINI_API_KEY'\\)"
+    },
+    {
+      "id": "SAMARTH-003",
+      "severity": "warn",
+      "description": "All dataframes must be cleaned and typed before use. Use utils.clean_crop_df() or similar.",
+      "pattern": "pd\\.read_csv|pd\\.DataFrame",
+      "files": ["data_loader.py", "qa_engine.py"],
+      "enforce": "clean_.*_df"
+    },
+    {
+      "id": "SAMARTH-004",
+      "severity": "error",
+      "description": "Every answer must include inline citation using cite_source() from utils.py.",
+      "pattern": "generate_answer|response\\.text",
+      "files": ["qa_engine.py"],
+      "enforce": "cite_source"
+    },
+    {
+      "id": "SAMARTH-005",
+      "severity": "error",
+      "description": "No external data storage or logging of user queries. Ensure data sovereignty.",
+      "pattern": "st\\.write|print.*prompt|logging",
+      "files": ["app.py"],
+      "enforce": "session_state_only"
+    },
+    {
+      "id": "SAMARTH-006",
+      "severity": "warn",
+      "description": "Use STATE_SUBDIVISION_MAP for rainfall-state alignment. No direct string matching.",
+      "pattern": "SUBDIVISION.*State_Name",
+      "files": ["qa_engine.py", "utils.py"],
+      "enforce": "STATE_SUBDIVISION_MAP"
+    },
+    {
+      "id": "SAMARTH-007",
+      "severity": "error",
+      "description": "Streamlit app must use st.chat_message and st.session_state for conversation persistence.",
+      "pattern": "st\\.(write|markdown)",
+      "files": ["app.py"],
+      "enforce": "chat_message"
+    },
+    {
+      "id": "SAMARTH-008",
+      "severity": "info",
+      "description": "Cache datasets in ./datasets/ and .gitignore them. Never commit raw data.",
+      "files": [".gitignore"],
+      "enforce": "datasets/"
+    },
+    {
+      "id": "SAMARTH-009",
+      "severity": "error",
+      "description": "All LLM prompts must be structured and include citation instruction.",
+      "pattern": "model\\.generate_content",
+      "files": ["qa_engine.py"],
+      "enforce": "Cite sources"
+    },
+    {
+      "id": "SAMARTH-010",
+      "severity": "error",
+      "description": "Use pandas for all data aggregation. No manual loops for filtering/grouping.",
+      "pattern": "for.*in.*df",
+      "files": ["qa_engine.py"],
+      "enforce": "groupby|query|loc"
+    }
+  ],
+  "auto_fix": [
+    {
+      "rule_id": "SAMARTH-002",
+      "fix": "Replace hardcoded key with: import os; genai.configure(api_key=os.getenv('GEMINI_API_KEY'))"
+    }
+  ],
+  "metadata": {
+    "project": "Samarth",
+    "domain": "Agri-Climate Intelligence",
+    "security_level": "HIGH (Data Sovereignty Enforced)",
+    "last_updated": "2025-10-29"
+  }
+}
