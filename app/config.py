@@ -13,6 +13,7 @@ RAW_DIR = Path(os.getenv("RAW_DIR", DATA_DIR / "raw"))
 DB_PATH = Path(os.getenv("DB_PATH", DATA_DIR / "db" / "samarth.db"))
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
 DATA_GOV_API_KEY = os.getenv("DATA_GOV_API_KEY", "")
 CKAN_BASE_URL = os.getenv("CKAN_BASE_URL", "https://demo.ckan.org/api/3")
 

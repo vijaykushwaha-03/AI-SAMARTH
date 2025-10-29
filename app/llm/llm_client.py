@@ -6,7 +6,7 @@ from typing import Any, Dict
 import google.generativeai as genai
 from pydantic import BaseModel, ValidationError
 
-from app.config import GEMINI_API_KEY
+from app.config import GEMINI_API_KEY, GEMINI_MODEL
 
 
 class IntentModel(BaseModel):
@@ -25,46 +25,75 @@ def _ensure_model() -> None:
 
 
 def parse_intent(user_prompt: str) -> Dict[str, Any]:
-    _ensure_model()
-    system = (
-        "You convert agricultural data questions into strict JSON intent. "
-        "Respond with ONLY a JSON object matching the schema with keys: time, location, metrics, crops, ops, confidence."
-    )
-    model = genai.GenerativeModel("gemini-1.5-pro")
-    resp = model.generate_content([
-        {"role": "system", "parts": [system]},
-        {"role": "user", "parts": [user_prompt]},
-    ])
-    text = resp.text.strip().strip("` ")
+    """Parse user prompt into structured intent with comprehensive error handling."""
     try:
+        _ensure_model()
+        system = (
+            "Convert agricultural data questions into strict JSON intent with keys: "
+            "time, location, metrics, crops, ops, confidence. "
+            "No prose, only JSON."
+        )
+        model = genai.GenerativeModel(GEMINI_MODEL)
+        resp = model.generate_content(f"{system}\n\nQuestion:\n{user_prompt}")
+        text = (resp.text or "").strip().strip("` ")
         obj = json.loads(text)
         IntentModel.model_validate(obj)
         return obj
-    except (json.JSONDecodeError, ValidationError):
-        # Fallback: a minimal intent
-        return {
-            "time": {"grain": "year"},
-            "location": {"level": "state", "names": []},
-            "metrics": ["production"],
-            "ops": ["trend"],
-            "confidence": 0.0,
-        }
+    except json.JSONDecodeError as e:
+        print(f"JSON parsing error: {e}")
+        return _get_fallback_intent()
+    except ValidationError as e:
+        print(f"Validation error: {e}")
+        return _get_fallback_intent()
+    except Exception as e:
+        print(f"Unexpected error in parse_intent: {e}")
+        return _get_fallback_intent()
+
+
+def _get_fallback_intent() -> Dict[str, Any]:
+    """Return a safe fallback intent when parsing fails."""
+    return {
+        "time": {"grain": "year"},
+        "location": {"level": "state", "names": []},
+        "metrics": ["production"],
+        "ops": ["trend"],
+        "confidence": 0.0,
+    }
 
 
 def synthesize_answer(frames: list[dict], citations: list[dict], question: str) -> str:
-    _ensure_model()
-    model = genai.GenerativeModel("gemini-1.5-pro")
-    prompt = (
-        "You are a precise analyst. Summarize the key findings succinctly. "
-        "Always include inline citations like [dataset_id/resource_id] if available."
-    )
-    parts = [
-        {"role": "system", "parts": [prompt]},
-        {"role": "user", "parts": [
-            "Question:\n" + question + "\n\n",
-            "Frames (JSON):\n" + json.dumps(frames) + "\n\n",
-            "Citations (JSON):\n" + json.dumps(citations) + "\n",
-        ]},
-    ]
-    resp = model.generate_content(parts)
-    return resp.text.strip()
+    """Synthesize answer with comprehensive error handling."""
+    try:
+        _ensure_model()
+        model = genai.GenerativeModel(GEMINI_MODEL)
+        prompt = (
+            "Summarize key findings succinctly. Include inline citations like "
+            "[dataset_id/resource_id] when available."
+        )
+        parts = (
+            f"{prompt}\n\nQuestion:\n{question}\n\n"
+            f"Frames (JSON):\n{json.dumps(frames)}\n\n"
+            f"Citations (JSON):\n{json.dumps(citations)}\n"
+        )
+        resp = model.generate_content(parts)
+        return (resp.text or "").strip()
+    except Exception as e:
+        print(f"Error in synthesize_answer: {e}")
+        return _get_fallback_answer(frames, citations)
+
+
+def _get_fallback_answer(frames: list[dict], citations: list[dict]) -> str:
+    """Generate a basic summary when LLM fails."""
+    if not frames:
+        return "No data available for this query. Please try a different question."
+    
+    summary = "Data Summary:\n"
+    for i, frame in enumerate(frames, 1):
+        data = frame.get("data", [])
+        if data:
+            summary += f"\n{i}. {frame.get('name', 'Data')}: {len(data)} records\n"
+    
+    if citations:
+        summary += f"\nCitations: {len(citations)} sources referenced"
+    
+    return summary
